@@ -2,42 +2,39 @@ import express, { Application, Request, Response } from "express";
 import dotenv from "dotenv";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import fileUpload from "express-fileupload";
 
-// Import your routes
-import coursesRoutes from "./Routes/courseRoute";
+import courseRoutes  from "./Routes/courseRoute";
 import profileRoutes from "./Routes/ProfileRoute";
-import userRoutes from "./Routes/userRoute";   // auth routes
+import userRoutes    from "./Routes/userRoute";
 
-// Import DB connection
-import { connect } from "./config/database";
+import { connect }           from "./config/database";
+import { cloudinaryConnect } from "./config/cloudanary";
 
 dotenv.config();
+
 const app: Application = express();
 
-// Middlewares
-app.use(cors());
+app.use(cors({
+  origin: "http://localhost:5173",
+  credentials: true,
+}));
 app.use(express.json());
 app.use(cookieParser());
+app.use(fileUpload({ useTempFiles: true, tempFileDir: "/tmp/" }));
 
-// Routes
-app.use("/api/v1/course", coursesRoutes);
-app.use("/api/v1/profile", profileRoutes);
-app.use("/api/v1/user", userRoutes);
+app.use("/api/v1/courses",  courseRoutes);
+app.use("/api/v1/profile",  profileRoutes);
+app.use("/api/v1/auth",     userRoutes);
 
-// Test route
-app.get("/", (req: Request, res: Response) => {
-  res.send("Server is running...");
+app.get("/", (_req: Request, res: Response) => res.send("Teachio API running..."));
+
+const PORT = process.env.PORT || 4000;
+
+connect().then(() => {
+  cloudinaryConnect();
+  app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+}).catch(err => {
+  console.error("Failed to connect to DB:", err);
+  process.exit(1);
 });
-
-// Connect to DB then start server
-const PORT = process.env.PORT || 5000;
-
-connect()
-  .then(() => {
-    app.listen(PORT, () => {
-      console.log(` Server running on port ${PORT}`);
-    });
-  })
-  .catch((err) => {
-    console.error(" Failed to connect to DB:", err);
-  });

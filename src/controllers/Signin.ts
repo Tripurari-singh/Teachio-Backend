@@ -1,70 +1,56 @@
 import { UserModel } from "../models/User";
-import { Request , Response} from "express";
-import z from "zod";
+import { Request, Response } from "express";
 import bcrypt from "bcrypt";
-import jwt from "jsonwebtoken";
+import jwt    from "jsonwebtoken";
+import z      from "zod";
 import dotenv from "dotenv";
-
 dotenv.config();
 
-export const SignIn = async (req : Request , res : Response) => {
-    try{
-        // Validation
-    const SigninSchema = z.object({
-        email : z.string().email().min(3).max(25),
-        password : z.string().min(3).max(15),
-    })
+const SigninSchema = z.object({
+  email:    z.string().email(),
+  password: z.string().min(6),
+});
 
-    // Get Data
-    const {email , password} = SigninSchema.parse(req.body);
+export const SignIn = async (req: Request, res: Response) => {
+  try {
+    const { email, password } = SigninSchema.parse(req.body);
 
-    // Check User Exist or not
-    const userExist = await UserModel.findOne({email : email}).populate("additionalDetals");
-    if(!userExist){
-        return res.status(400).json({
-            success : false,
-            message : "Invalid User",
-        })
+    const user = await UserModel.findOne({ email }).populate("additionalDetals");
+    if (!user) {
+      return res.status(401).json({ success: false, message: "Invalid email or password" });
     }
 
-    // Generate Jwt Token , After Matching Password
+    const match = await bcrypt.compare(password, user.password);
+    if (!match) {
+      return res.status(401).json({ success: false, message: "Invalid email or password" });
+    }
 
-    //Matching password
-    const isPasswordCorrect = await bcrypt.compare(password , userExist.password);
-    if(!isPasswordCorrect){
-        return res.status(400).json({
-            success : false,
-            message : "Invalid Password"
-        })
-    }
-    
-    const payload = {
-        email : userExist.email,
-        id : userExist._id,
-        accountType : userExist.accountType,
-    }
-    const token = jwt.sign(payload ,  process.env.JWT_SECRET! , {
-        expiresIn : "2h"
-    })
+    const token = jwt.sign(
+      { email: user.email, id: user._id, accountType: user.accountType },
+      process.env.JWT_SECRET!,
+      { expiresIn: "7d" }
+    );
 
+    res.cookie("token", token, {
+      expires:  new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      httpOnly: true,
+    });
 
-
-    // Send Token and Response.. 
-    const options = {
-        expires : new Date(Date.now() + 3*24*60*60*1000),
-        httpOnly : true
-    }
-    return res.cookie("token" , token , options).status(200).json({
-        success : true,
-        message : "Signedin SuccessFully",
-        token : token,
-    })
-    }
-    catch(error : any){
-        console.log(error);
-        return res.status(500).json({
-            success : false,
-            message : "Signin Failed Completely"
-        })
-    }
-}
+    return res.status(200).json({
+      success: true,
+      message: "Logged in successfully",
+      token,
+      user: {
+        _id:         user._id,
+        firstName:   user.FirstName,
+        lastName:    user.LastName,
+        email:       user.email,
+        accountType: user.accountType,
+        image:       user.image,
+      },
+    });
+  } catch (error: any) {
+    console.error(error);
+    return res.status(500).json({ success: false, message: "Login failed" });
+  }
+};

@@ -7,7 +7,7 @@ interface IUser extends Document {
   password: string;
   token: string,
   resetPasswordExpires : Date,
-  accountType: "Admin" | "student" | "Instructor";
+  accountType: "Admin" | "Student" | "Instructor";
   additionalDetals: mongoose.Types.ObjectId;
   courses: mongoose.Types.ObjectId[];
   image: string;
@@ -22,7 +22,7 @@ const UserSchema = new Schema<IUser>(
     password: { type: String, required: true },
     accountType: {
       type: String,
-      enum: ["Admin", "student", "Instructor"],
+      enum: ["Admin", "Student", "Instructor"],
       required: true,
     },
     additionalDetals: {
